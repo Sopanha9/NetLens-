@@ -38,7 +38,7 @@ Let me know your router model and I can add that integration.
 **Blocking devices for real** — The "block" button in the UI is a label only right now.
 To actually cut off a device, you can:
   - Log into your router at 192.168.1.1 and block by MAC address
-  - On Linux, use iptables rules (I can add this feature)
+  - On Linux, use iptables rules
 
 **Mac users**: You may need to run with sudo for full ARP access:
    ```
