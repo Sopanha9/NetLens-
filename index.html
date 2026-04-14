@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0d0f14;
+  --surface: #13161d;
+  --surface2: #1a1e28;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --text: #e8eaf0;
+  --muted: #6b7280;
+  --accent: #4ade80;
+  --accent-dim: rgba(74,222,128,0.12);
+  --amber: #fbbf24;
+  --amber-dim: rgba(251,191,36,0.12);
+  --red: #f87171;
+  --red-dim: rgba(248,113,113,0.12);
+  --blue: #60a5fa;
+  --blue-dim: rgba(96,165,250,0.1);
+  --purple: #a78bfa;
+  --purple-dim: rgba(167,139,250,0.1);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  padding: 0;
+}
+
+/* Grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(74,222,128,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74,222,128,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+/* Header */
+header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 2rem; gap: 1rem; flex-wrap: wrap; }
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  background: var(--accent-dim); border: 1px solid rgba(74,222,128,0.3);
+  display: flex; align-items: center; justify-content: center;
+}
+.logo-icon svg { width: 20px; height: 20px; stroke: var(--accent); }
+.logo h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.logo p { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+
+.header-right { display: flex; align-items: center; gap: 10px; }
+
+.live-dot {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--accent);
+  font-family: 'DM Mono', monospace;
+}
+.live-dot::before {
+  content: '';
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.scan-btn {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--text);
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-family: 'Syne', sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 6px;
+}
+.scan-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+.scan-btn.scanning { opacity: 0.6; pointer-events: none; }
+.scan-btn svg { width: 14px; height: 14px; }
+.scan-btn.scanning svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Metric cards */
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 2rem; }
+.metric {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.metric::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+.metric.green::after { background: linear-gradient(90deg, var(--accent), transparent); }
+.metric.amber::after { background: linear-gradient(90deg, var(--amber), transparent); }
+.metric.blue::after  { background: linear-gradient(90deg, var(--blue), transparent); }
+.metric.red::after   { background: linear-gradient(90deg, var(--red), transparent); }
+.metric-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+.metric-value { font-size: 28px; font-weight: 700; line-height: 1; }
+.metric.green .metric-value { color: var(--accent); }
+.metric.amber .metric-value { color: var(--amber); }
+.metric.blue  .metric-value  { color: var(--blue); }
+.metric.red   .metric-value  { color: var(--red); }
+.metric-sub { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: 'DM Mono', monospace; }
+
+/* Table section */
+.section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.section-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+.filter-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.filter-btn {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--muted); padding: 5px 12px; border-radius: 20px;
+  font-size: 12px; cursor: pointer; font-family: 'Syne', sans-serif;
+  transition: all 0.15s;
+}
+.filter-btn:hover, .filter-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+/* Device list */
+.devices { display: flex; flex-direction: column; gap: 8px; }
+
+.device-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex; align-items: center; gap: 14px;
+  transition: border-color 0.2s, background 0.2s;
+  animation: fadeIn 0.3s ease both;
+}
+.device-card:hover { border-color: var(--border2); background: var(--surface2); }
+.device-card.blocked { opacity: 0.5; border-color: var(--border); }
+.device-card.is-me { border-color: rgba(74,222,128,0.25); }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.device-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.icon-laptop  { background: var(--blue-dim); }
+.icon-phone   { background: var(--accent-dim); }
+.icon-tv      { background: var(--amber-dim); }
+.icon-gaming  { background: var(--purple-dim); }
+.icon-server  { background: rgba(96,165,250,0.1); }
+.icon-router  { background: rgba(74,222,128,0.08); }
+.icon-printer { background: rgba(156,163,175,0.1); }
+.icon-unknown { background: var(--red-dim); }
+
+.device-info { flex: 1; min-width: 0; }
+.device-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.device-name { font-size: 14px; font-weight: 600; color: var(--text); }
+.badge {
+  font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 20px;
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+.badge-green  { background: var(--accent-dim);  color: var(--accent); }
+.badge-amber  { background: var(--amber-dim);   color: var(--amber); }
+.badge-red    { background: var(--red-dim);     color: var(--red); }
+.badge-blue   { background: var(--blue-dim);    color: var(--blue); }
+.badge-purple { background: var(--purple-dim);  color: var(--purple); }
+.badge-gray   { background: rgba(107,114,128,0.15); color: var(--muted); }
+
+.device-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.device-ip { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); }
+.device-mac { font-size: 11px; font-family: 'DM Mono', monospace; color: rgba(107,114,128,0.6); }
+
+/* Bar */
+.bar-wrap { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.bar-label { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); min-width: 56px; }
+.bar-bg { flex: 1; max-width: 120px; height: 4px; background: rgba(255,255,255,0.07); border-radius: 2px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+
+/* Actions */
+.device-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.action-btn {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--muted); padding: 5px 10px; border-radius: 7px;
+  font-size: 11px; cursor: pointer; font-family: 'Syne', sans-serif;
+  transition: all 0.15s; white-space: nowrap;
+}
+.action-btn.block-btn:hover  { border-color: var(--red);    color: var(--red);    background: var(--red-dim); }
+.action-btn.unblock-btn      { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+.action-btn.unblock-btn:hover { background: rgba(74,222,128,0.2); }
+
+/* Empty / loading states */
+.empty {
+  text-align: center; padding: 3rem; color: var(--muted);
+  font-size: 14px;
+}
+.empty p { margin-top: 8px; font-size: 12px; font-family: 'DM Mono', monospace; }
+
+.last-updated { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+/* Notification */
+.notif {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--surface2); border: 1px solid var(--border2);
+  border-radius: 10px; padding: 12px 16px;
+  font-size: 13px; color: var(--text);
+  opacity: 0; transform: translateY(10px);
+  transition: all 0.3s; pointer-events: none;
+  z-index: 100;
+}
+.notif.show { opacity: 1; transform: translateY(0); }
+
+/* Responsive */
+@media (max-width: 600px) {
+  .device-mac { display: none; }
+  .bar-bg { max-width: 70px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1.5 8.5C5.5 4.5 10.5 2.5 12 2.5s6.5 2 10.5 6"/>
+          <path d="M5 12c1.9-1.9 4.3-3 7-3s5.1 1.1 7 3"/>
+          <path d="M8.5 15.5C9.8 14.2 10.8 13.5 12 13.5s2.2.7 3.5 2"/>
+          <circle cx="12" cy="19" r="1.5" fill="currentColor"/>
+        </svg>
+      </div>
+      <div>
+        <h1>WiFi Monitor</h1>
+        <p id="subnet-label">scanning...</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="live-dot">live</span>
+      <button class="scan-btn" id="scan-btn" onclick="triggerScan()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+        </svg>
+        Scan now
+      </button>
+    </div>
+  </header>
+
+  <!-- Metrics -->
+  <div class="metrics">
+    <div class="metric green">
+      <div class="metric-label">Online</div>
+      <div class="metric-value" id="m-online">—</div>
+      <div class="metric-sub">devices</div>
+    </div>
+    <div class="metric blue">
+      <div class="metric-label">Known</div>
+      <div class="metric-value" id="m-known">—</div>
+      <div class="metric-sub">identified</div>
+    </div>
+    <div class="metric amber">
+      <div class="metric-label">Unknown</div>
+      <div class="metric-value" id="m-unknown">—</div>
+      <div class="metric-sub">unidentified</div>
+    </div>
+    <div class="metric red">
+      <div class="metric-label">Blocked</div>
+      <div class="metric-value" id="m-blocked">—</div>
+      <div class="metric-sub">devices</div>
+    </div>
+  </div>
+
+  <!-- Device list -->
+  <div class="section-header">
+    <span class="section-title">Connected devices</span>
+    <span class="last-updated" id="last-updated">—</span>
+  </div>
+
+  <div class="filter-row">
+    <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+    <button class="filter-btn" onclick="setFilter('unknown', this)">Unknown</button>
+    <button class="filter-btn" onclick="setFilter('blocked', this)">Blocked</button>
+  </div>
+
+  <div class="devices" id="devices-list">
+    <div class="empty">
+      <div>Connecting to network...</div>
+      <p>Loading device list</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="notif" id="notif"></div>
+
+<script>
+const TYPE_ICONS = {
+  laptop:  { emoji: '💻', cls: 'icon-laptop'  },
+  phone:   { emoji: '📱', cls: 'icon-phone'   },
+  tv:      { emoji: '📺', cls: 'icon-tv'      },
+  gaming:  { emoji: '🎮', cls: 'icon-gaming'  },
+  server:  { emoji: '🖥️', cls: 'icon-server'  },
+  router:  { emoji: '📡', cls: 'icon-router'  },
+  printer: { emoji: '🖨️', cls: 'icon-printer' },
+  unknown: { emoji: '❓', cls: 'icon-unknown' },
+};
+
+let allDevices = [];
+let currentFilter = 'all';
+
+function getIcon(type) {
+  return TYPE_ICONS[type] || TYPE_ICONS.unknown;
+}
+
+function fakeUsage(ip) {
+  // Deterministic fake usage based on IP for demo (real would need router API)
+  const n = parseInt(ip.split('.').pop()) || 1;
+  return Math.round((n * 7) % 40 + 1);
+}
+
+function renderDevices(devices) {
+  const list = document.getElementById('devices-list');
+  if (!devices.length) {
+    list.innerHTML = `<div class="empty"><div>No devices found</div><p>Try clicking "Scan now"</p></div>`;
+    return;
+  }
+
+  let filtered = devices;
+  if (currentFilter === 'unknown') filtered = devices.filter(d => d.type === 'unknown');
+  if (currentFilter === 'blocked') filtered = devices.filter(d => d.blocked);
+
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty"><div>Nothing here</div><p>No devices match this filter</p></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map((d, i) => {
+    const icon = getIcon(d.type);
+    const usage = fakeUsage(d.ip);
+    const barPct = Math.min(100, usage * 2.5);
+    const barColor = usage > 25 ? 'var(--amber)' : usage > 15 ? 'var(--blue)' : 'var(--accent)';
+    const blockedClass = d.blocked ? ' blocked' : '';
+    const meClass = d.is_me ? ' is-me' : '';
+
+    const badges = [];
+    if (d.is_me)      badges.push(`<span class="badge badge-green">you</span>`);
+    if (d.blocked)    badges.push(`<span class="badge badge-red">blocked</span>`);
+    else if (usage > 25) badges.push(`<span class="badge badge-amber">high usage</span>`);
+
+    const actionBtn = d.blocked
+      ? `<button class="action-btn unblock-btn" onclick="unblockDevice('${d.ip}')">unblock</button>`
+      : `<button class="action-btn block-btn" onclick="blockDevice('${d.ip}')">block</button>`;
+
+    return `
+    <div class="device-card${blockedClass}${meClass}" style="animation-delay:${i * 40}ms">
+      <div class="device-icon ${icon.cls}">${icon.emoji}</div>
+      <div class="device-info">
+        <div class="device-name-row">
+          <span class="device-name">${escHtml(d.hostname)}</span>
+          ${badges.join('')}
+        </div>
+        <div class="device-meta">
+          <span class="device-ip">${d.ip}</span>
+          <span class="device-mac">${d.mac}</span>
+        </div>
+        ${!d.blocked ? `
+        <div class="bar-wrap">
+          <span class="bar-label">↓ ${usage} Mbps</span>
+          <div class="bar-bg"><div class="bar-fill" style="width:${barPct}%;background:${barColor}"></div></div>
+        </div>` : ''}
+      </div>
+      <div class="device-actions">${actionBtn}</div>
+    </div>`;
+  }).join('');
+}
+
+function updateMetrics(devices) {
+  document.getElementById('m-online').textContent = devices.length;
+  document.getElementById('m-known').textContent = devices.filter(d => d.type !== 'unknown').length;
+  document.getElementById('m-unknown').textContent = devices.filter(d => d.type === 'unknown').length;
+  document.getElementById('m-blocked').textContent = devices.filter(d => d.blocked).length;
+}
+
+async function loadDevices() {
+  try {
+    const r = await fetch('/api/devices');
+    const data = await r.json();
+    allDevices = data.devices;
+    document.getElementById('subnet-label').textContent = data.my_ip || '—';
+    const t = new Date(data.scanned_at);
+    document.getElementById('last-updated').textContent = 'updated ' + t.toLocaleTimeString();
+    updateMetrics(allDevices);
+    renderDevices(allDevices);
+  } catch(e) {
+    document.getElementById('devices-list').innerHTML =
+      `<div class="empty"><div>Cannot connect to server</div><p>Make sure app.py is running</p></div>`;
+  }
+}
+
+async function triggerScan() {
+  const btn = document.getElementById('scan-btn');
+  btn.classList.add('scanning');
+  btn.querySelector('span') && (btn.querySelector('span').textContent = 'Scanning...');
+  showNotif('Scanning network… this takes ~5 seconds');
+  try {
+    await fetch('/api/scan');
+    await loadDevices();
+    showNotif('Scan complete');
+  } catch(e) {
+    showNotif('Scan failed — is app.py running?');
+  }
+  btn.classList.remove('scanning');
+}
+
+async function blockDevice(ip) {
+  await fetch(`/api/block/${ip}`, { method: 'POST' });
+  const d = allDevices.find(x => x.ip === ip);
+  if (d) d.blocked = true;
+  updateMetrics(allDevices);
+  renderDevices(allDevices);
+  showNotif(`Blocked ${ip}`);
+}
+
+async function unblockDevice(ip) {
+  await fetch(`/api/unblock/${ip}`, { method: 'POST' });
+  const d = allDevices.find(x => x.ip === ip);
+  if (d) d.blocked = false;
+  updateMetrics(allDevices);
+  renderDevices(allDevices);
+  showNotif(`Unblocked ${ip}`);
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderDevices(allDevices);
+}
+
+function showNotif(msg) {
+  const n = document.getElementById('notif');
+  n.textContent = msg;
+  n.classList.add('show');
+  clearTimeout(n._t);
+  n._t = setTimeout(() => n.classList.remove('show'), 3000);
+}
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// Load on start, refresh every 15s
+loadDevices();
+setInterval(loadDevices, 15000);
+</script>
+</body>
+</html>
